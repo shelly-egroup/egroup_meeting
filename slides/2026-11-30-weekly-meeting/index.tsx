@@ -148,7 +148,7 @@ function Frame({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function Heading({ title, subtitle, accent }: { title: string; subtitle: string; accent: string }) {
+function Heading({ title, subtitle, accent }: { title: string; subtitle?: string; accent: string }) {
   const line = useMotion('grow', 60, 520);
   const titleIn = useMotion('rise', 0, 520);
   const subIn = useMotion('rise', 120, 520);
@@ -162,7 +162,7 @@ function Heading({ title, subtitle, accent }: { title: string; subtitle: string;
         margin: '10px 0 0', fontFamily: 'var(--osd-font-display)',
         fontSize: 76, lineHeight: 1.08, letterSpacing: '-0.025em', ...heavy, ...titleIn,
       }}>{title}</h1>
-      <p style={{ margin: '7px 0 0', fontSize: 29, color: c.muted, lineHeight: 1.35, ...bold, ...subIn }}>{subtitle}</p>
+      {subtitle ? <p style={{ margin: '7px 0 0', fontSize: 29, color: c.muted, lineHeight: 1.35, ...bold, ...subIn }}>{subtitle}</p> : null}
     </header>
   );
 }
@@ -570,8 +570,9 @@ const Sandbox: Page = () => {
 
   return (
     <Frame name="沙盒進度">
-      <Heading title="沙盒" subtitle="預計完成｜11 月底" accent={tone.dbs.main} />
-      <div style={{ ...progressGrid, gridTemplateColumns: '1084px 1fr' }}>
+      <Heading title="沙盒" accent={tone.dbs.main} />
+      {/* 沒有副標題時補上副標題的高度（7 + 29 × 1.35），影片區與其他頁的內容區對齊 */}
+      <div style={{ ...progressGrid, marginTop: 78, gridTemplateColumns: '1084px 1fr' }}>
         <article style={{
           padding: 12, boxSizing: 'border-box', background: c.navy, borderRadius: 28,
           boxShadow: '0 24px 60px rgba(10, 58, 103, 0.22)', ...board,
