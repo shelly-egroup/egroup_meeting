@@ -17,7 +17,7 @@ export const design: DesignSystem = {
 
 export const meta: SlideMeta = {
   title: '2026 / 11 / 30 週會',
-  description: '上週完成 INFO 重寄驗證信限流、CRM 下載權限與 DBS 介面調整；本週預計 DBS 懶人包優化、語音轉文字接報表；沙盒、輔大 AI Workshop，以及 gooldays 剪片與流程 UI/UX 優化。',
+  description: '上週完成 INFO 重寄驗證信限流、CRM 下載權限與 DBS 介面調整；本週預計 DBS 懶人包優化、語音轉文字接報表，INFO 電子報分析報表；沙盒、輔大 AI Workshop，以及 gooldays 剪片與流程 UI/UX 優化。',
   author: 'Shelly',
   createdAt: '2026-11-30T08:00:00.000Z',
 };
@@ -440,21 +440,22 @@ function PlanLine({ tag, title, note, order, t }: { tag: string; title: string; 
   const rise = useMotion('rise', 380 + order * 140);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', borderTop: `1px solid ${c.navyLine}`, ...rise }}>
-      <span style={{ color: t.onNavy, fontSize: 26, letterSpacing: '0.1em', ...heavy }}>{tag}</span>
-      <div style={{ marginTop: 8, fontSize: 54, lineHeight: 1.2, ...heavy }}>{title}</div>
-      {note ? <div style={{ marginTop: 8, color: c.light, fontSize: 30, lineHeight: 1.35, ...bold }}>{note}</div> : null}
+      <span style={{ color: t.onNavy, fontSize: 24, letterSpacing: '0.1em', ...heavy }}>{tag}</span>
+      <div style={{ marginTop: 6, fontSize: 46, lineHeight: 1.2, ...heavy }}>{title}</div>
+      {note ? <div style={{ marginTop: 6, color: c.light, fontSize: 27, lineHeight: 1.35, ...bold }}>{note}</div> : null}
     </div>
   );
 }
 
 const ThisWeek: Page = () => (
   <Frame name="本週預計">
-    <Heading title="本週預計" subtitle="DBS｜12 / 04" accent={tone.dbs.main} />
+    <Heading title="本週預計" subtitle="DBS · INFO｜12 / 04" accent={tone.dbs.main} />
     <div style={progressGrid}>
       <ProgressBoard tag="本週預計" t={tone.dbs}>
         <BoardItems>
           <PlanLine order={0} tag="DBS" t={tone.dbs} title="懶人包優化" note="未提及也能檢測，並提升使用體驗" />
           <PlanLine order={1} tag="DBS" t={tone.dbs} title="語音轉文字串接報表" note="語音轉成文字後，可直接接著產出報表" />
+          <PlanLine order={2} tag="INFO" t={tone.info} title="電子報分析報表" note="目前只有近 30 天，改為可看一年各月" />
         </BoardItems>
       </ProgressBoard>
       <ProgressAside current={0} target={100} due="12 / 04" t={tone.dbs} />
