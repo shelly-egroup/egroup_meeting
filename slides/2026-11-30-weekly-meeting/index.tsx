@@ -953,7 +953,7 @@ function Screen() {
       {corner({ left: 26, bottom: 26 }, 270)}
       <div style={{ position: 'absolute', left: 70, top: 34, display: 'flex', alignItems: 'center', gap: 10, fontSize: 18, letterSpacing: '0.14em', opacity: 0.8, ...heavy }}>
         <span style={{ width: 11, height: 11, borderRadius: 99, background: G_RED, ...(live ? { animation: 'w1130-pulse 1.4s ease-in-out infinite' } : {}) }} />
-        REC　AI SANDBOX
+        REC　Gooldays
       </div>
       <div style={{ position: 'absolute', right: 70, top: 34, fontSize: 18, letterSpacing: '0.1em', opacity: 0.6, ...heavy }}>11 / 25</div>
       <div style={{ marginTop: 96 }}>
@@ -1041,7 +1041,7 @@ const Workshop: Page = () => {
       <div style={{ position: 'absolute', left: 520, width: 940, top: 716, zIndex: 7, textAlign: 'center' }}>
         <h1 style={{ margin: 0, fontFamily: 'var(--osd-font-display)', fontSize: 74, lineHeight: 1.1, whiteSpace: 'nowrap', color: G_PAPER, ...heavy, ...title }}>輔大大學部 AI Workshop</h1>
         <div style={{ marginTop: 22, display: 'flex', justifyContent: 'center', gap: 16, fontSize: 28, ...chips }}>
-          <span style={{ padding: '8px 22px', borderRadius: 999, border: '2px solid rgba(241,239,234,.6)', color: G_PAPER, ...heavy }}>AI SANDBOX</span>
+          <span style={{ padding: '8px 22px', borderRadius: 999, border: '2px solid rgba(241,239,234,.6)', color: G_PAPER, ...heavy }}>Gooldays</span>
           <span style={{ padding: '8px 22px', borderRadius: 999, border: '2px solid rgba(241,239,234,.6)', color: G_PAPER, ...heavy }}>11 / 25</span>
           <span style={{ padding: '8px 22px', borderRadius: 999, background: G_YELLOW, color: G_INK, ...heavy }}>✓ 完成</span>
         </div>
