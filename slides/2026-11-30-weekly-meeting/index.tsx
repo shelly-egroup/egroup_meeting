@@ -535,24 +535,6 @@ function ChapterRow({ n, title, current, onPick }: { n: number; title: string; c
   );
 }
 
-function SandboxProgress() {
-  const rise = useMotion('rise', 220);
-  const t = tone.dbs;
-  return (
-    <div style={{ position: 'absolute', top: 168, right: 110, width: 590, ...rise }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', color: t.deep, fontSize: 24, letterSpacing: '0.08em', ...heavy }}>
-        <span>目前</span>
-        <span>本週預計</span>
-      </div>
-      <div style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 24 }}>
-        <span style={{ fontSize: 64, lineHeight: 1.1, ...heavy }}>95<span style={{ fontSize: 32 }}>%</span></span>
-        <div style={{ flex: 1 }}><ProgressBar current={95} target={100} t={t} /></div>
-        <span style={{ color: t.deep, fontSize: 64, lineHeight: 1.1, ...heavy }}><CountUp from={95} to={100} delay={520} /><span style={{ fontSize: 32 }}>%</span></span>
-      </div>
-    </div>
-  );
-}
-
 const Sandbox: Page = () => {
   const live = useIsActivePage();
   const video = useRef<HTMLVideoElement>(null);
@@ -588,7 +570,6 @@ const Sandbox: Page = () => {
   return (
     <Frame name="沙盒進度">
       <Heading title="沙盒" subtitle="預計完成｜11 月底" accent={tone.dbs.main} />
-      <SandboxProgress />
       <div style={{ ...progressGrid, gridTemplateColumns: '1084px 1fr' }}>
         <article style={{
           padding: 12, boxSizing: 'border-box', background: c.navy, borderRadius: 28,
