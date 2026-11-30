@@ -1,6 +1,9 @@
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useIsActivePage, useSlidePageNumber } from '@open-slide/core';
 import type { DesignSystem, Page, SlideMeta, SlideTransition } from '@open-slide/core';
+import sandboxPoster from './assets/sandbox-course-platform-poster.jpg';
+
+const sandboxVideo = new URL('./assets/sandbox-course-platform.mp4', import.meta.url).href;
 
 export const design: DesignSystem = {
   palette: { bg: '#F7F2E7', text: '#0A3A67', accent: '#E45F50' },
@@ -79,6 +82,11 @@ const motionCss = `
 @keyframes w1130-count { from { --w1130-n: var(--w1130-from); } }
 .w1130-count::after { content: counter(w1130); }
 @keyframes w1130-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+@keyframes w1130-glow { 0% { box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), 0 0 0 0 rgba(232, 184, 103, 0.55); } 100% { box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), 0 0 0 22px rgba(232, 184, 103, 0); } }
+.w1130-chap { transition: background-color 160ms ease-out; }
+.w1130-chap:hover { background-color: rgba(255, 253, 248, 0.62) !important; }
+.w1130-play .w1130-play-btn { transition: transform 200ms cubic-bezier(0, 0, 0.2, 1); }
+.w1130-play:hover .w1130-play-btn { transform: scale(1.06); }
 `;
 
 function MotionStyles() {
@@ -454,15 +462,182 @@ const ThisWeek: Page = () => (
   </Frame>
 );
 
-const Sandbox: Page = () => (
-  <Frame name="沙盒進度">
-    <Heading title="沙盒" subtitle="預計完成｜11 月底" accent={tone.dbs.main} />
-    <div style={progressGrid}>
-      <ProgressBoard tag="SANDBOX" title="素菁沙盒" t={tone.dbs} />
-      <ProgressAside current={95} target={100} due="11 月底" t={tone.dbs} />
+/* —— 沙盒：課務管理平台實際操作影片（第十版），右側章節可直接跳到該段 —— */
+// 各章節卡在影片中的起點（秒），依影片中 STEP 01–09 章節卡出現的時間。
+const CHAPTER_AT = [7.2, 57.75, 146.5, 206.5, 273.75, 360.25, 401, 446.5, 537.75] as const;
+const SANDBOX_LENGTH = '10:14';
+
+function clock(sec: number) {
+  return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+}
+
+function PlayCover({ onPlay }: { onPlay?: () => void }) {
+  const live = useIsActivePage();
+  const rise = useMotion('rise', 520, 600);
+  return (
+    <button type="button" className="w1130-play" onClick={onPlay} aria-label="播放課務管理平台實際操作影片" style={{
+      position: 'absolute', inset: 0, padding: 0, border: 0, cursor: onPlay ? 'pointer' : 'default',
+      background: `url(${sandboxPoster}) center / cover no-repeat #0B1220`,
+      color: c.paper, fontFamily: 'inherit', textAlign: 'left',
+    }}>
+      <span style={{
+        position: 'absolute', top: 26, left: 28, display: 'inline-flex', alignItems: 'center', gap: 14,
+        padding: '10px 20px', borderRadius: 999, background: 'rgba(255, 253, 248, 0.07)',
+        border: '1px solid rgba(255, 253, 248, 0.16)', fontSize: 22, ...heavy,
+      }}>
+        <span style={{ color: tone.dbs.onNavy, letterSpacing: '0.12em' }}>SANDBOX</span>
+        <span style={{ color: c.light }}>素菁沙盒</span>
+      </span>
+      <span style={{
+        position: 'absolute', left: 0, right: 0, bottom: 38,
+        display: 'flex', justifyContent: 'center', ...rise,
+      }}>
+        <span className="w1130-play-btn" style={{
+          display: 'inline-flex', alignItems: 'center', gap: 18, height: 76, padding: '0 34px 0 10px',
+          borderRadius: 999, background: tone.dbs.onNavy, color: c.navy,
+          boxShadow: '0 14px 36px rgba(0, 0, 0, 0.35)',
+          animation: live ? 'w1130-glow 2.4s ease-out infinite' : 'none',
+        }}>
+          <span style={{ width: 56, height: 56, borderRadius: '50%', display: 'grid', placeItems: 'center', background: c.navy }}>
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ marginLeft: 4 }}>
+              <path d="M5 3.5L20 12L5 20.5Z" fill={tone.dbs.onNavy} stroke={tone.dbs.onNavy} strokeWidth="2" strokeLinejoin="round" />
+            </svg>
+          </span>
+          <span style={{ fontSize: 30, lineHeight: 1, ...heavy }}>播放實際操作影片</span>
+          <span style={{ width: 2, height: 26, background: 'rgba(10, 58, 103, 0.28)' }} />
+          <span style={{ fontSize: 26, lineHeight: 1, fontVariantNumeric: 'tabular-nums', ...heavy }}>{SANDBOX_LENGTH}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function ChapterRow({ n, title, current, onPick }: { n: number; title: string; current: number; onPick: (at: number) => void }) {
+  const at = CHAPTER_AT[n - 1];
+  const on = current === n - 1;
+  const rise = useMotion('rise', 300 + n * 60, 480);
+  return (
+    <button type="button" className="w1130-chap" aria-current={on ? 'step' : undefined}
+      onClick={(e) => { e.currentTarget.blur(); onPick(at); }}
+      style={{
+        display: 'grid', gridTemplateColumns: '48px 1fr auto', alignItems: 'center', gap: 14,
+        padding: '0 16px', margin: 0, border: 0, borderRadius: 14, cursor: 'pointer', textAlign: 'left',
+        fontFamily: 'inherit', color: c.navy,
+        background: on ? c.paper : 'transparent',
+        boxShadow: on ? '0 8px 22px rgba(154, 104, 16, 0.18)' : 'none', ...rise,
+      }}>
+      <span style={{ color: tone.dbs.deep, fontSize: 23, letterSpacing: '0.04em', ...heavy }}>{String(n).padStart(2, '0')}</span>
+      <span style={{ fontSize: 28, lineHeight: 1.2, ...heavy }}>{title}</span>
+      <span style={{
+        color: on ? tone.dbs.deep : c.muted, fontSize: 22, fontVariantNumeric: 'tabular-nums', ...bold,
+      }}>{on ? '▶ ' : ''}{clock(at)}</span>
+    </button>
+  );
+}
+
+function SandboxProgress() {
+  const rise = useMotion('rise', 220);
+  const t = tone.dbs;
+  return (
+    <div style={{ position: 'absolute', top: 168, right: 110, width: 590, ...rise }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', color: t.deep, fontSize: 24, letterSpacing: '0.08em', ...heavy }}>
+        <span>目前</span>
+        <span>本週預計</span>
+      </div>
+      <div style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 24 }}>
+        <span style={{ fontSize: 64, lineHeight: 1.1, ...heavy }}>95<span style={{ fontSize: 32 }}>%</span></span>
+        <div style={{ flex: 1 }}><ProgressBar current={95} target={100} t={t} /></div>
+        <span style={{ color: t.deep, fontSize: 64, lineHeight: 1.1, ...heavy }}><CountUp from={95} to={100} delay={520} /><span style={{ fontSize: 32 }}>%</span></span>
+      </div>
     </div>
-  </Frame>
-);
+  );
+}
+
+const Sandbox: Page = () => {
+  const live = useIsActivePage();
+  const video = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+  const [current, setCurrent] = useState(-1);
+  const board = useMotion('rise', 160);
+  const aside = useMotion('rise', 240);
+
+  useEffect(() => {
+    if (!live) {
+      setStarted(false);
+      setCurrent(-1);
+    }
+  }, [live]);
+
+  const play = (at?: number) => {
+    const v = video.current;
+    if (!v) return;
+    if (at !== undefined) {
+      v.currentTime = at;
+      setCurrent(CHAPTER_AT.findIndex((x) => x === at));
+    }
+    setStarted(true);
+    void v.play().catch(() => undefined);
+  };
+
+  const track = (sec: number) => {
+    let i = -1;
+    CHAPTER_AT.forEach((at, k) => { if (sec >= at - 0.05) i = k; });
+    setCurrent((prev) => (prev === i ? prev : i));
+  };
+
+  return (
+    <Frame name="沙盒進度">
+      <Heading title="沙盒" subtitle="預計完成｜11 月底" accent={tone.dbs.main} />
+      <SandboxProgress />
+      <div style={{ ...progressGrid, gridTemplateColumns: '1084px 1fr' }}>
+        <article style={{
+          padding: 12, boxSizing: 'border-box', background: c.navy, borderRadius: 28,
+          boxShadow: '0 24px 60px rgba(10, 58, 103, 0.22)', ...board,
+        }}>
+          <div style={{ position: 'relative', width: '100%', height: '100%', borderRadius: 18, overflow: 'hidden', background: '#0B1220' }}>
+            {live ? (
+              <video
+                ref={video}
+                src={sandboxVideo}
+                poster={sandboxPoster}
+                controls={started}
+                playsInline
+                preload="metadata"
+                onPlay={() => setStarted(true)}
+                onEnded={() => setStarted(false)}
+                onTimeUpdate={(e) => track(e.currentTarget.currentTime)}
+                style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', background: '#0B1220' }}
+              >
+                您的瀏覽器不支援影片播放。
+              </video>
+            ) : null}
+            {started ? null : <PlayCover onPlay={live ? () => play() : undefined} />}
+          </div>
+        </article>
+        <aside style={{
+          padding: '28px 30px 26px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column',
+          background: tone.dbs.soft, borderRadius: 28, ...aside,
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '0 16px' }}>
+            <span style={{ color: tone.dbs.deep, fontSize: 26, letterSpacing: '0.08em', ...heavy }}>章節</span>
+            <span style={{ color: c.muted, fontSize: 22, ...bold }}>點一下跳到該段</span>
+          </div>
+          <div style={{ flex: 1, minHeight: 0, marginTop: 12, display: 'grid', gridTemplateRows: 'repeat(9, minmax(0, 1fr))', gap: 2 }}>
+            <ChapterRow n={1} title="跟課程顧問聊需求" current={current} onPick={play} />
+            <ChapterRow n={2} title="初步講綱" current={current} onPick={play} />
+            <ChapterRow n={3} title="申請書與送出" current={current} onPick={play} />
+            <ChapterRow n={4} title="規劃師審核、送到 Info" current={current} onPick={play} />
+            <ChapterRow n={5} title="派課" current={current} onPick={play} />
+            <ChapterRow n={6} title="講師接課" current={current} onPick={play} />
+            <ChapterRow n={7} title="詳細講綱" current={current} onPick={play} />
+            <ChapterRow n={8} title="教材審核" current={current} onPick={play} />
+            <ChapterRow n={9} title="成員管理" current={current} onPick={play} />
+          </div>
+        </aside>
+      </div>
+    </Frame>
+  );
+};
 
 /* —— gooldays IP：唱片角色（依 gooldays 前端 Cast 元件與 castHobbies 的長相畫成簡報內的 SVG） —— */
 type Friend = 'main' | 'mint' | 'pinky' | 'tang' | 'grape' | 'oldie' | 'mini';
@@ -1006,10 +1181,19 @@ function EditDesk() {
   );
 }
 
-/** 壓力、資安、品質：做成三張車票，顏色和圖示對應火車上那三節車廂 */
+/** 品質、壓力、資安：做成三張車票，顏色和圖示對應火車上那三節車廂 */
 const TICKETS: { label: string; no: string; color: string; tilt: number; icon: ReactNode }[] = [
   {
-    label: '壓力', no: '第 1 節', color: G_BLUE, tilt: -3,
+    label: '品質', no: '第 1 節', color: G_INK, tilt: -3,
+    icon: (
+      <>
+        <path d="M20 4L24.5 8.5H31.5V15.5L36 20L31.5 24.5V31.5H24.5L20 36L15.5 31.5H8.5V24.5L4 20L8.5 15.5V8.5H15.5Z" fill={G_YELLOW} />
+        <path d="M13.5 20.5L18 25L27 15.5" fill="none" stroke={G_INK} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  {
+    label: '壓力', no: '第 2 節', color: G_BLUE, tilt: 2,
     icon: (
       <>
         <path d="M6 28A14 14 0 0 1 34 28" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
@@ -1019,22 +1203,13 @@ const TICKETS: { label: string; no: string; color: string; tilt: number; icon: R
     ),
   },
   {
-    label: '資安', no: '第 2 節', color: TUB_GREEN, tilt: 2,
+    label: '資安', no: '第 3 節', color: TUB_GREEN, tilt: -1.5,
     icon: (
       <>
         <path d="M12 18V13A8 8 0 0 1 28 13V18" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
         <rect x="8" y="17" width="24" height="18" rx="5" fill="#fff" />
         <circle cx="20" cy="25" r="3" fill={TUB_GREEN} />
         <path d="M20 26V30" stroke={TUB_GREEN} strokeWidth="3" strokeLinecap="round" />
-      </>
-    ),
-  },
-  {
-    label: '品質', no: '第 3 節', color: G_INK, tilt: -1.5,
-    icon: (
-      <>
-        <path d="M20 4L24.5 8.5H31.5V15.5L36 20L31.5 24.5V31.5H24.5L20 36L15.5 31.5H8.5V24.5L4 20L8.5 15.5V8.5H15.5Z" fill={G_YELLOW} />
-        <path d="M13.5 20.5L18 25L27 15.5" fill="none" stroke={G_INK} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
       </>
     ),
   },
@@ -1100,25 +1275,25 @@ const Gooldays: Page = () => {
         <circle cx={TRACK.cx} cy={TRACK.cy} r={TRACK.r} fill="none" stroke={G_INK} strokeWidth="6" />
       </svg>
 
-      {/* 雲霄飛車：淡淡開車；壓力、資安、品質三節載著阿古（在睡）、樂樂（戴耳機）、歐歐；蹦蹦踩滑板追在最後 */}
+      {/* 雲霄飛車：淡淡開車；品質、壓力、資安三節載著歐歐、阿古（在睡）、樂樂（戴耳機）；蹦蹦踩滑板追在最後 */}
       <OnTrack at={0.36} w={176} h={150}>
         <Car tub={G_RED} label={G_YELLOW} nose />
         <Rider><Duo who="grape" w={130} gaze={[8, 2]} blink rim /></Rider>
       </OnTrack>
       <OnTrack at={0.36 - step} w={150} h={150}>
+        <Car tub={G_INK} label={G_YELLOW} tag="品質" />
+        <Rider><Duo who="main" w={130} gaze={[7, -2]} blink rim /></Rider>
+      </OnTrack>
+      <OnTrack at={0.36 - step * 2} w={150} h={150}>
         <Car tub={G_BLUE} label={G_PAPER} tag="壓力" />
         <Rider>
           <Duo who="oldie" w={130} gaze={[0, 4]} />
           <span style={{ position: 'absolute', left: 106, top: 4, fontSize: 26, color: G_INK, ...heavy, ...(live ? { animation: 'w1130-zz 2.2s ease-out infinite' } : { opacity: 0.7 }) }}>z</span>
         </Rider>
       </OnTrack>
-      <OnTrack at={0.36 - step * 2} w={150} h={150}>
+      <OnTrack at={0.36 - step * 3} w={150} h={150}>
         <Car tub={TUB_GREEN} label={G_RED} tag="資安" />
         <Rider><Duo who="mint" w={130} gaze={[6, 0]} move="nod" blink /></Rider>
-      </OnTrack>
-      <OnTrack at={0.36 - step * 3} w={150} h={150}>
-        <Car tub={G_INK} label={G_YELLOW} tag="品質" />
-        <Rider><Duo who="main" w={130} gaze={[7, -2]} blink rim /></Rider>
       </OnTrack>
       <OnTrack at={0.36 - step * 4.1} w={130} h={115} anchor="50% 104%">
         <Duo who="mini" w={130} gaze={[8, -2]} hobby="board" blink rim />
