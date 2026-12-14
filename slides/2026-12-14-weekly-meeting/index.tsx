@@ -1266,6 +1266,37 @@ function FrontRow() {
   );
 }
 
+/** gooldays 字標的字母外框（Geist 800，1em = 100，基線在 y = 0） */
+const WORDMARK_LETTERS = 'M33.1 1.6Q22.8 1.6 15.4 -3.1Q8 -7.8 4 -16.1Q0 -24.4 0 -35.4Q0 -46.1 4.1 -54.5Q8.2 -62.9 15.8 -67.8Q23.5 -72.6 34.3 -72.6Q43.8 -72.6 50.2 -69.5Q56.7 -66.5 60.7 -60.8Q64.6 -55.1 66.2 -47.2L48.2 -46.4Q47.2 -52.1 44 -55.2Q40.8 -58.4 34.5 -58.4Q29 -58.4 25.3 -55.4Q21.6 -52.4 19.7 -47.3Q17.9 -42.1 17.9 -35.4Q17.9 -28.7 19.7 -23.5Q21.5 -18.4 25.2 -15.5Q29 -12.6 34.8 -12.6Q39 -12.6 42 -14.2Q45.1 -15.8 46.9 -18.6Q48.7 -21.5 49.1 -25.2H34.4V-37.3H66.4V0H56L55.1 -14.8L57.1 -14.2Q56.1 -9.5 52.8 -5.9Q49.4 -2.4 44.3 -0.4Q39.3 1.6 33.1 1.6ZM244.2 0Q237.1 0 233 -3.6Q229 -7.2 229 -15.3V-71H246.2V-17.2Q246.2 -14.6 247.4 -13.5Q248.6 -12.4 250.9 -12.4H254.1V0ZM274.5 1.2Q267.8 1.2 262.9 -2.2Q258 -5.7 255.3 -12Q252.7 -18.3 252.7 -26.9Q252.7 -35.5 255.4 -41.8Q258.1 -48.1 263 -51.6Q267.9 -55 274.5 -55Q280.4 -55 284.5 -52.6Q288.5 -50.3 290.7 -46.1V-71H307.9V0H291.2L290.9 -7.8Q288.7 -3.5 284.4 -1.2Q280.1 1.2 274.5 1.2ZM280.5 -11.5Q283.8 -11.5 286 -13.2Q288.3 -14.9 289.5 -18.3Q290.7 -21.7 290.7 -26.9Q290.7 -32.1 289.5 -35.5Q288.3 -38.9 286 -40.6Q283.8 -42.3 280.5 -42.3Q275.9 -42.3 273.1 -38.2Q270.4 -34 270.4 -26.9Q270.4 -20 273.1 -15.7Q275.9 -11.5 280.5 -11.5ZM330.1 1.2Q321.6 1.2 316.2 -2.7Q310.9 -6.6 310.9 -13.5Q310.9 -20.6 315.5 -24.5Q320.1 -28.4 328.9 -30.2L345.6 -33.6Q345.6 -38.3 343.5 -40.7Q341.4 -43.2 337.6 -43.2Q333.8 -43.2 331.7 -41.4Q329.6 -39.5 328.9 -36.1L311.8 -36.7Q313.4 -46 320 -50.5Q326.7 -55 337.6 -55Q350.2 -55 356.5 -49.3Q362.8 -43.6 362.8 -32.3V-15.3Q362.8 -12.8 363.6 -12Q364.4 -11.2 365.9 -11.2H367.2V0Q366.4 0.3 364.6 0.5Q362.8 0.7 361.1 0.7Q358.1 0.7 355.1 -0.4Q352.2 -1.4 350.3 -4.2Q348.5 -6.9 348.5 -12.1L349.8 -10.8Q348.8 -7.2 346.2 -4.5Q343.7 -1.7 339.6 -0.3Q335.6 1.2 330.1 1.2ZM334.5 -10Q337.8 -10 340.2 -11.3Q342.7 -12.6 344.1 -15.1Q345.6 -17.6 345.6 -21.3V-23.5L335.1 -21.1Q332 -20.4 330.3 -19Q328.6 -17.5 328.6 -15.1Q328.6 -12.7 330 -11.4Q331.5 -10 334.5 -10ZM373.1 15V2.6H380.6Q383 2.6 384.2 1.8Q385.4 1.1 386.1 -0.8L387.1 -3.2H382.6L363.9 -53.8H381.2L392.3 -19.4L402.7 -53.8H420.1L399.8 4.5Q397.8 10.2 394.3 12.6Q390.7 15 384.4 15ZM445.8 1.2Q436.8 1.2 431 -1.1Q425.3 -3.5 422.4 -7.6Q419.5 -11.7 419.1 -16.9L436.4 -17.5Q437.1 -13.9 439.3 -12.1Q441.5 -10.3 445.9 -10.3Q449.5 -10.3 451.3 -11.5Q453.1 -12.7 453.1 -15Q453.1 -16.5 452.4 -17.5Q451.6 -18.5 449.5 -19.3Q447.4 -20.1 443.3 -20.8Q434.5 -22.2 429.5 -24.3Q424.6 -26.3 422.6 -29.5Q420.5 -32.7 420.5 -37.5Q420.5 -45.4 426.8 -50.2Q433 -55 445.7 -55Q454.1 -55 459.5 -52.6Q464.9 -50.2 467.7 -45.9Q470.5 -41.7 470.8 -36.1L453.7 -35.5Q453.7 -38 452.7 -39.8Q451.8 -41.6 450 -42.5Q448.2 -43.5 445.5 -43.5Q442.1 -43.5 440.2 -42Q438.2 -40.6 438.2 -38.1Q438.2 -36.4 439 -35.2Q439.8 -34.1 441.8 -33.4Q443.8 -32.7 447.1 -32.2Q455.8 -31.1 461 -28.9Q466.2 -26.8 468.5 -23.4Q470.8 -20.1 470.8 -15.3Q470.8 -7.3 464.2 -3Q457.6 1.2 445.8 1.2Z';
+
+/** 字標裡的一隻唱片眼睛；造型與配色同 Duo 的歐歐 */
+function WordmarkEye({ cx, label, brow }: { cx: number; label: string; brow: string }) {
+  return (
+    <g transform={`translate(${cx} -20.9) scale(0.678)`}>
+      <circle r="46" fill={G_INK} />
+      <circle r="36.8" fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="1.5" />
+      <circle r="29.4" fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="1.5" />
+      <path d="M0 -41A41 41 0 0 1 35.4 -20.5" fill="none" stroke="rgba(255,255,255,.5)" strokeWidth="3.2" strokeLinecap="round" />
+      <circle r="19" fill={label} />
+      <path d="M0 -19V0L17.9 -6.5A19 19 0 0 0 0 -19Z" fill="rgba(255,255,255,.34)" />
+      <circle r="3.8" fill={G_PAPER} />
+      <path d={brow} fill="none" stroke={G_INK} strokeWidth="9" strokeLinecap="round" />
+    </g>
+  );
+}
+
+/** gooldays 字標：字母用米白，歐歐全黑；唱片的大小、位置與間距照片尾的字標 */
+function Wordmark({ width }: { width: number }) {
+  return (
+    <svg viewBox="0 -75 470.8 92" width={width} height={(width * 92) / 470.8} role="img" aria-label="Gooldays" style={{ position: 'relative', display: 'block', overflow: 'visible' }}>
+      <path d="M118.2 6.1Q144.7 16.9 171.2 6.1" fill="none" stroke={G_INK} strokeWidth="3.1" strokeLinecap="round" />
+      <path d={WORDMARK_LETTERS} fill="#fff4db" style={{ filter: 'drop-shadow(0 1px 4px rgba(20, 0, 0, .55))' }} />
+      <WordmarkEye cx={105.1} label="#4b57ff" brow="M-30 -55Q-2 -71 29 -60" />
+      <WordmarkEye cx={184.3} label={G_RED} brow="M-29 -60Q2 -71 30 -55" />
+    </svg>
+  );
+}
+
 const Premiere: Page = () => {
   const live = useIsActivePage();
   const video = useRef<HTMLVideoElement>(null);
@@ -1335,9 +1366,12 @@ const Premiere: Page = () => {
         <>
           <div className="w1214-near">{live ? <Velvet open={open} /> : <VelvetStill />}</div>
           <div className="w1214-seats"><FrontRow /></div>
-          <div className="w1214-bill" style={{ position: 'absolute', left: 0, right: 0, top: 264, display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none' }}>
-            <h1 style={{ margin: 0, fontFamily: 'var(--osd-font-display)', fontSize: 208, lineHeight: 1.15, letterSpacing: '0.08em', textIndent: '0.08em', textShadow: '0 6px 34px rgba(20, 0, 0, .85)', ...heavy }}>最後一桌</h1>
-            <span className="w1214-cue" style={{ marginTop: 52, width: 108, height: 108, boxSizing: 'border-box', borderRadius: '50%', display: 'grid', placeItems: 'center', border: '4px solid #f3cf86', background: '#2a0507', boxShadow: '0 10px 40px rgba(20, 0, 0, .6)' }}>
+          <div className="w1214-bill" style={{ position: 'absolute', left: 0, right: 0, top: 168, display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none' }}>
+            {/* 打在字標後面布上的光：布褶暗處提亮，全黑的歐歐才看得清楚 */}
+            <div aria-hidden="true" style={{ position: 'absolute', left: 380, top: -74, width: 1160, height: 290, mixBlendMode: 'screen', background: 'radial-gradient(closest-side, rgba(232, 52, 28, .74), rgba(232, 52, 28, .62) 42%, rgba(232, 52, 28, .22) 74%, rgba(232, 52, 28, 0))' }} />
+            <Wordmark width={600} />
+            <h1 style={{ margin: '22px 0 0', fontFamily: 'var(--osd-font-display)', fontSize: 208, lineHeight: 1.15, letterSpacing: '0.08em', textIndent: '0.08em', textShadow: '0 6px 34px rgba(20, 0, 0, .85)', ...heavy }}>最後一桌</h1>
+            <span className="w1214-cue" style={{ marginTop: 40, width: 108, height: 108, boxSizing: 'border-box', borderRadius: '50%', display: 'grid', placeItems: 'center', border: '4px solid #f3cf86', background: '#2a0507', boxShadow: '0 10px 40px rgba(20, 0, 0, .6)' }}>
               <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" style={{ marginLeft: 7 }}>
                 <path d="M5 3.5L20 12L5 20.5Z" fill="#f3cf86" stroke="#f3cf86" strokeWidth="2" strokeLinejoin="round" />
               </svg>
