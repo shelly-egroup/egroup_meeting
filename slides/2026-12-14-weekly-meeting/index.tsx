@@ -1,6 +1,9 @@
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useIsActivePage, useSlidePageNumber } from '@open-slide/core';
 import type { DesignSystem, Page, SlideMeta, SlideTransition } from '@open-slide/core';
+import curtainStill from './assets/curtain-closed.jpg';
+
+const filmVideo = new URL('./assets/gooldays-last-table.mp4', import.meta.url).href;
 
 export const design: DesignSystem = {
   palette: { bg: '#F7F2E7', text: '#0A3A67', accent: '#E45F50' },
@@ -659,7 +662,7 @@ function Duo({ who, w, gaze = [0, 0], move, delay = 0, rim = false, hobby, blink
         ) : null}
         {hobby === 'deck' ? (
           <g transform="translate(110 106)">
-            <path d="M-98 -44C-126 -30 -122 -14 -92 -11" fill="none" stroke={G_INK} strokeWidth="3.5" strokeLinecap="round" />
+            <path d="M-98 -44C-126 -30 -122 -14 -92 -11" fill="none" stroke={G_INK} strokeWidth="5" strokeLinecap="round" />
             <path d="M-92 -15H92L104 -3H-104Z" fill="#34343b" stroke={G_INK} strokeWidth="2.5" strokeLinejoin="round" />
             <path d="M-104 -3H104V14Q104 20 98 20H-98Q-104 20 -104 14Z" fill={G_INK} />
             <path d="M-100 0H100" stroke="rgba(255,255,255,.16)" strokeWidth="2" />
@@ -989,6 +992,368 @@ const Gooldays: Page = () => {
   );
 };
 
+/* —— 放映頁：坐在 gooldays 放映廳裡。按一下，絨布幕往兩側收攏、燈暗下來，鏡頭從座位推進到影片滿版 —— */
+/** 影片從黑畫面起頭：布幕拉開到看得見銀幕時才開始播 */
+const FILM_START_MS = 450;
+const CURTAIN_MS = 1150;
+/** 簡報筆與鍵盤的「下一頁」鍵；最後一頁沒有下一頁，按下去等於開演 */
+const NEXT_KEYS = ['ArrowRight', 'ArrowDown', 'PageDown', ' '];
+
+/*
+ * 鏡頭推進：銀幕在廳裡是 960×540、中心 (960, 406)，推到底剛好是整個畫布。
+ * 影片不放在鏡頭層裡，而是自己從 0.5 倍放大到 1 倍；它和 w1214-far 的時間、曲線必須一致，兩者才會貼合。
+ * 越靠近觀眾的層（布幕、座椅）放得越大，才有往前走的縱深。
+ */
+const hallCss = `
+.w1214-far, .w1214-near, .w1214-seats, .w1214-film { transition: transform 1500ms cubic-bezier(.6, 0, .16, 1) 700ms, filter 700ms ease-in-out 300ms, border-radius 350ms ease-in 1850ms, color 500ms ease-out 450ms; }
+.w1214-far, .w1214-near, .w1214-seats { position: absolute; inset: 0; transform-origin: 960px 406px; }
+.w1214-seats { color: rgba(255, 112, 72, .42); }
+.w1214-open .w1214-far { transform: translateY(134px) scale(2); filter: brightness(.6); }
+.w1214-open .w1214-near { transform: translateY(134px) scale(2.7); filter: brightness(.62); }
+.w1214-open .w1214-seats { transform: translateY(420px) scale(3.3); color: rgba(206, 218, 255, .62); }
+.w1214-film { transform: translateY(-134px) scale(.5); border-radius: 20px; }
+.w1214-open .w1214-film { transform: none; border-radius: 0; }
+.w1214-bill { transition: opacity 180ms ease-in, transform 180ms ease-in; }
+.w1214-open .w1214-bill { opacity: 0; transform: scale(1.04); }
+.w1214-cue { transition: transform 160ms ease-out; }
+.w1214-stage:hover .w1214-cue { transform: scale(1.08); }
+.w1214-glow { opacity: 0; transition: opacity 350ms ease-out 480ms; }
+.w1214-open .w1214-glow { opacity: 1; }
+.w1214-half { transition: transform ${CURTAIN_MS}ms cubic-bezier(.5, 0, .2, 1); }
+.w1214-open .w1214-half-l { transform: translateX(-102%); }
+.w1214-open .w1214-half-r { transform: translateX(102%); }
+@media (prefers-reduced-motion: reduce) {
+  .w1214-far, .w1214-near, .w1214-seats, .w1214-film, .w1214-half { transition-duration: 1ms; transition-delay: 0s; }
+}
+`;
+
+/** 絨布幕與上緣短幔的片段著色器：uOpen 0 是闔上、1 是收在兩側；布以外的地方透明，只留布的影子 */
+const VELVET_FRAG = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uOpen;
+uniform float uTime;
+
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+// 布幕內緣：上緣先被拉走，下襬慢半拍
+float edgeAt(float y) {
+  float v = y / 1080.0;
+  float q = clamp(uOpen * 1.26 - 0.26 * v * v, 0.0, 1.0);
+  q = q * q * (3.0 - 2.0 * q);
+  float sway = sin(v * 3.0 + uTime * 0.7) * 2.5 * (1.0 - q) * v;
+  return mix(961.0, 176.0 + 46.0 * v * v, q) + sway;
+}
+
+// 布褶高度；x 由外側量到中間。布收得越窄，褶越深
+float fold(float x, float y, out float ridge) {
+  float e = edgeAt(y);
+  float u = x / e;
+  float v = y / 1080.0;
+  float tight = 1.0 - e / 961.0;
+  float ph = u * 10.5 + 0.55 * noise(vec2(u * 5.0, 1.7)) + 0.16 * noise(vec2(u * 9.0, v * 2.2 + uTime * 0.05)) * (0.4 + v);
+  float a = 6.2831853 * ph;
+  ridge = 0.72 * sin(a) + 0.22 * sin(2.0 * a + 1.1 + 1.5 * noise(vec2(u * 4.0, v * 1.3))) + 0.08 * sin(3.0 * a + 0.6);
+  return ridge * mix(21.0, 30.0, tight);
+}
+
+vec3 gold(float shade) { return mix(vec3(0.22, 0.085, 0.012), vec3(1.0, 0.64, 0.17), shade); }
+
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * (1920.0 / uRes.x);
+  float side = p.x < 960.0 ? 1.0 : -1.0;
+  float x = p.x < 960.0 ? p.x : 1920.0 - p.x;
+  float y = p.y;
+  float e = edgeAt(y);
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+
+  // 聚光：開演前打在正中間
+  vec2 sp = (p - vec2(960.0, 500.0)) / vec2(980.0, 660.0);
+  float spot = mix(0.10, 1.0, exp(-1.9 * dot(sp, sp)));
+
+  if (x < e) {
+    float r, r1, r2, r3;
+    float h = fold(x, y, r);
+    float dx = (fold(x + 1.5, y, r1) - fold(x - 1.5, y, r2)) / 3.0;
+    float dy = (fold(x, y + 6.0, r3) - h) / 6.0;
+    vec3 n = normalize(vec3(-dx, -dy, 1.0));
+    vec3 l = normalize(vec3((960.0 - x) / 1500.0 + 0.18, -0.42, 0.86));
+    float diff = max(dot(n, l), 0.0);
+    float ao = mix(0.16, 1.0, smoothstep(-0.95, 0.55, r));
+    float sheen = pow(1.0 - n.z, 2.2) * smoothstep(-0.5, 0.6, r);
+    float nap = 0.93 + 0.14 * noise(vec2(x * 0.55, y * 0.06)) * noise(vec2(x * 0.08, y * 0.012));
+    vec3 base = vec3(0.60, 0.024, 0.012);
+    col = base * (0.10 + 1.25 * diff * diff) * ao * nap;
+    col += vec3(1.0, 0.20, 0.07) * sheen * 0.34 * ao;
+
+    // 內緣的金色滾邊
+    float trim = e - x;
+    float w = mix(6.0, 11.0, smoothstep(0.0, 0.25, uOpen));
+    if (trim < w) {
+      float k = trim / w;
+      float braid = 0.5 + 0.5 * sin((y + trim * 1.4) * 0.55);
+      col = gold((0.30 + 0.70 * sin(k * 3.1416)) * (0.62 + 0.38 * braid)) * 0.9;
+    } else {
+      col *= mix(0.45, 1.0, smoothstep(w, w + 26.0, trim));
+    }
+    col *= mix(1.0, 0.35, smoothstep(820.0, 1080.0, y) * 0.5);
+    col *= spot * 1.5;
+    alpha = 1.0;
+  } else {
+    // 布幕落在廳內的影子
+    alpha = 0.62 * exp(-(x - e) / 46.0) * smoothstep(0.0, 0.12, uOpen);
+  }
+
+  // 上緣短幔：一道道弧形垂褶
+  float sw = 240.0;
+  float s = fract(p.x / sw) * 2.0 - 1.0;
+  float drop = 62.0 + 58.0 * (1.0 - s * s);
+  if (y < drop) {
+    float d = y / drop;
+    float wave = d * 4.2 + 0.25 * noise(vec2(p.x * 0.02, 3.0));
+    float f = sin(wave * 6.2831853);
+    float g = cos(wave * 6.2831853);
+    float lit = clamp(0.52 + 0.50 * g, 0.0, 1.0) * mix(0.35, 1.0, smoothstep(-1.0, 0.5, f));
+    float pleat = mix(0.30, 1.0, smoothstep(0.0, 0.30, 1.0 - abs(s)));
+    vec3 c = vec3(0.56, 0.022, 0.012) * (0.08 + 1.05 * lit) * pleat + vec3(1.0, 0.16, 0.08) * 0.10 * pow(lit, 3.0) * pleat;
+    float b = drop - y;
+    if (b < 20.0) c = b < 13.0 ? gold(0.28 + 0.45 * pow(0.5 + 0.5 * sin(p.x * 1.1), 1.5)) : gold(0.55 + 0.4 * sin((b - 13.0) / 7.0 * 3.1416));
+    float vs = mix(0.28, 1.0, exp(-1.5 * sp.x * sp.x));
+    col = c * vs * 0.95 * mix(0.55, 1.0, d);
+    alpha = 1.0;
+  } else {
+    float sh = 0.68 * exp(-(y - drop) / 34.0);
+    col *= 1.0 - sh;
+    alpha = max(alpha, sh * 0.9);
+  }
+
+  col = col / (1.0 + 0.22 * col);
+  col = pow(col, vec3(1.0 / 2.2));
+  gl_FragColor = vec4(col * step(0.999, alpha), alpha);
+}
+`;
+
+const VELVET_VERT = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
+
+/** 建立畫布幕的函式；瀏覽器不支援 WebGL 時回傳 null */
+function velvetPainter(canvas: HTMLCanvasElement): ((open: number, time: number) => void) | null {
+  const gl = canvas.getContext('webgl', { premultipliedAlpha: true });
+  if (!gl) return null;
+  const program = gl.createProgram();
+  if (!program) return null;
+  for (const [type, source] of [[gl.VERTEX_SHADER, VELVET_VERT], [gl.FRAGMENT_SHADER, VELVET_FRAG]] as const) {
+    const shader = gl.createShader(type);
+    if (!shader) return null;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const corner = gl.getAttribLocation(program, 'a');
+  gl.enableVertexAttribArray(corner);
+  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform2f(gl.getUniformLocation(program, 'uRes'), canvas.width, canvas.height);
+  const uOpen = gl.getUniformLocation(program, 'uOpen');
+  const uTime = gl.getUniformLocation(program, 'uTime');
+  return (open, time) => {
+    gl.uniform1f(uOpen, open);
+    gl.uniform1f(uTime, time);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+
+/** 布幕的靜態圖：縮圖與匯出用；沒有 WebGL 時分成左右兩半滑開 */
+function VelvetStill() {
+  const half: CSSProperties = { position: 'absolute', top: 0, width: 960, height: 1080, backgroundImage: `url(${curtainStill})`, backgroundSize: '1920px 1080px' };
+  return (
+    <>
+      <div className="w1214-half w1214-half-l" style={{ ...half, left: 0 }} />
+      <div className="w1214-half w1214-half-r" style={{ ...half, left: 960, backgroundPosition: '-960px 0' }} />
+    </>
+  );
+}
+
+/** 會動的絨布幕：闔著時布面微微起伏，開演時往兩側收攏 */
+function Velvet({ open }: { open: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const openedAt = useRef<number | null>(null);
+  const [supported, setSupported] = useState(true);
+
+  useEffect(() => { openedAt.current = open ? performance.now() : null; }, [open]);
+
+  useEffect(() => {
+    const paint = canvas.current && velvetPainter(canvas.current);
+    if (!paint) { setSupported(false); return; }
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0;
+    let last = -Infinity;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const since = openedAt.current === null ? null : now - openedAt.current;
+      // 闔著時起伏很慢，一秒畫 20 格就夠
+      if (since === null && now - last < 50) return;
+      last = now;
+      const k = since === null ? 0 : calm ? 1 : Math.min(1, Math.max(0, since / CURTAIN_MS));
+      paint(1 - (1 - k) ** 1.5, calm ? 0 : now / 1000);
+      // 收好之後不再重畫，把效能留給鏡頭推進
+      if (k === 1) cancelAnimationFrame(raf);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  if (!supported) return <VelvetStill />;
+  return <canvas ref={canvas} width={1920} height={1080} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: 1920, height: 1080 }} />;
+}
+
+/** 前排椅背；輪廓光用 currentColor，闔幕時是布幕的暖光，開演後是銀幕的白光 */
+function Seat({ x }: { x: number }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      <path d="M0 300V92Q0 26 66 20Q150 10 234 20Q300 26 300 92V300Z" fill="#16060c" />
+      <path d="M26 300V108Q26 58 76 52Q150 43 224 52Q274 58 274 108V300Z" fill="#1f080e" />
+      <path d="M3 120V92Q3 29 66 23Q150 13 234 23Q297 29 297 92V120" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+    </g>
+  );
+}
+
+/** 坐在前排的 gooldays 角色背影：兩張唱片的剪影，靠頭上的東西認得出是誰 */
+function Viewer({ x, who }: { x: number; who: 'main' | 'mint' | 'pinky' }) {
+  const rim = { fill: 'none', stroke: 'currentColor', strokeWidth: 5, strokeLinecap: 'round' } as const;
+  return (
+    <g transform={`translate(${x} -52)`}>
+      {who === 'mint' ? <path d="M4 60C4 -44 216 -44 216 60" fill="none" stroke="#0c0509" strokeWidth="13" /> : null}
+      {who === 'mint' ? <path d="M4 52C8 -50 212 -50 216 52" {...rim} /> : null}
+      <circle cx="54" cy="62" r="50" fill="#0c0509" />
+      <circle cx="166" cy="62" r="50" fill="#0c0509" />
+      <path d="M8 46A49 49 0 0 1 100 46M120 46A49 49 0 0 1 212 46" {...rim} />
+      {who === 'pinky' ? (
+        <g transform="translate(184 6) rotate(14)">
+          <path d="M0 0L-30 -20Q-37 0 -30 20ZM0 0L30 -20Q37 0 30 20Z" fill="#0c0509" />
+          <path d="M-3 -2L-30 -20Q-35 -10 -35 0M3 -2L30 -20Q35 -10 35 0" {...rim} />
+        </g>
+      ) : null}
+    </g>
+  );
+}
+
+/** 前排座位；離鏡頭近，所以微微失焦 */
+function FrontRow() {
+  return (
+    <svg viewBox="0 0 1920 300" width="1920" height="300" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 924, overflow: 'visible', filter: 'blur(2.5px)' }}>
+      <Viewer x={350} who="mint" />
+      <Viewer x={668} who="main" />
+      <Viewer x={1304} who="pinky" />
+      <Seat x={-326} />
+      <Seat x={-8} />
+      <Seat x={310} />
+      <Seat x={628} />
+      <Seat x={946} />
+      <Seat x={1264} />
+      <Seat x={1582} />
+      <Seat x={1900} />
+    </svg>
+  );
+}
+
+const Premiere: Page = () => {
+  const live = useIsActivePage();
+  const video = useRef<HTMLVideoElement>(null);
+  const [open, setOpen] = useState(false);
+  const [full, setFull] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (live) return;
+    setOpen(false);
+    setFull(false);
+    setPaused(false);
+  }, [live]);
+
+  useEffect(() => {
+    if (!live || open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !NEXT_KEYS.includes(e.key)) return;
+      if (e.target instanceof HTMLElement && e.target.matches('input, textarea, [contenteditable="true"]')) return;
+      setOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [live, open]);
+
+  useEffect(() => {
+    if (!live || !open) return;
+    // 瀏覽器擋下自動播放時，改露出播放控制列
+    const id = window.setTimeout(() => { video.current?.play().catch(() => setPaused(true)); }, FILM_START_MS);
+    return () => window.clearTimeout(id);
+  }, [live, open]);
+
+  return (
+    <section data-weekly-page="放映" data-osd-interactive className={open ? 'w1214-stage w1214-open' : 'w1214-stage'} style={{
+      width: '100%', height: '100%', position: 'relative', overflow: 'hidden', background: '#05060f', color: '#fff4dc',
+      fontFamily: 'var(--osd-font-body)', fontWeight: 750, fontVariationSettings: '"wght" 750',
+    }}>
+      <style>{hallCss}</style>
+      {live && !full ? (
+        <div className="w1214-far">
+          <div style={{ position: 'absolute', inset: '-200px -300px', background: 'radial-gradient(ellipse 1200px 800px at 50% 41%, #1b2068, #0c0f38 58%, #05060f)' }} />
+          <div className="w1214-glow" style={{ position: 'absolute', left: 60, top: -220, width: 1800, height: 1250, background: 'radial-gradient(ellipse at center, rgba(255, 250, 236, .9) 30%, rgba(176, 190, 255, .34) 50%, rgba(176, 190, 255, 0) 70%)' }} />
+          <div style={{ position: 'absolute', left: 480, top: 136, width: 960, height: 540, borderRadius: 10, background: '#000', boxShadow: '0 0 0 8px #05060f' }} />
+        </div>
+      ) : null}
+      {live ? (
+        // 播放中點畫面暫停；暫停時露出控制列，由控制列接手；播完停在片尾，再點一次重播
+        <video
+          ref={video}
+          className="w1214-film"
+          src={filmVideo}
+          controls={paused}
+          playsInline
+          preload="auto"
+          onClick={(e) => {
+            const v = e.currentTarget;
+            if (v.ended) void v.play();
+            else if (!v.paused) v.pause();
+          }}
+          onPlay={() => setPaused(false)}
+          onPause={(e) => setPaused(!e.currentTarget.ended)}
+          onTransitionEnd={(e) => { if (open && e.propertyName === 'transform') setFull(true); }}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', background: '#000' }}
+        />
+      ) : null}
+      {full ? null : (
+        <>
+          <div className="w1214-near">{live ? <Velvet open={open} /> : <VelvetStill />}</div>
+          <div className="w1214-seats"><FrontRow /></div>
+          <div className="w1214-bill" style={{ position: 'absolute', left: 0, right: 0, top: 264, display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none' }}>
+            <h1 style={{ margin: 0, fontFamily: 'var(--osd-font-display)', fontSize: 208, lineHeight: 1.15, letterSpacing: '0.08em', textIndent: '0.08em', textShadow: '0 6px 34px rgba(20, 0, 0, .85)', ...heavy }}>最後一桌</h1>
+            <span className="w1214-cue" style={{ marginTop: 52, width: 108, height: 108, boxSizing: 'border-box', borderRadius: '50%', display: 'grid', placeItems: 'center', border: '4px solid #f3cf86', background: '#2a0507', boxShadow: '0 10px 40px rgba(20, 0, 0, .6)' }}>
+              <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" style={{ marginLeft: 7 }}>
+                <path d="M5 3.5L20 12L5 20.5Z" fill="#f3cf86" stroke="#f3cf86" strokeWidth="2" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </div>
+        </>
+      )}
+      {live && !open ? (
+        <button type="button" aria-label="拉開布幕，播放《最後一桌》" onClick={() => setOpen(true)} style={{
+          position: 'absolute', inset: 0, width: '100%', height: '100%', padding: 0, border: 0, background: 'none', cursor: 'pointer',
+        }} />
+      ) : null}
+    </section>
+  );
+};
+
 export default [
   Cover,
   LastWeek,
@@ -996,4 +1361,5 @@ export default [
   LastWeekGooldays,
   LastWeekGooldays2,
   Gooldays,
+  Premiere,
 ] satisfies Page[];
