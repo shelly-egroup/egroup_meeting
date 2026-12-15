@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useIsActivePage } from '@open-slide/core';
 import type { DesignSystem, Page, SlideMeta, SlideTransition } from '@open-slide/core';
 
@@ -82,6 +82,9 @@ function judge(now: Ballot, key: string): Ballot {
   const seat = Number(key) - 1;
   return { ...NO_VOTE, turned: now.turned.map((up, i) => (i === seat ? !up : up)) as Seats };
 }
+
+/** 這一輪有沒有評出東西來；全部取消等於還沒評 */
+const hasVerdict = (ballot: Ballot | null): ballot is Ballot => !!ballot && (ballot.out || ballot.turned.some(Boolean));
 
 /** 有沒有人坐著轉椅在台下；要先等他們退回高台，後面的戲才接得上 */
 const anyChairDown = (ballot: Ballot) => ballot.turned.slice(0, 3).some(Boolean);
@@ -476,7 +479,7 @@ function pose(lane: Lane, t: number) {
 function useRide(lane: Lane, down: boolean, wait: number, live: boolean) {
   const cart = useRef<HTMLDivElement>(null);
   const seat = useRef<HTMLDivElement>(null);
-  const at = useRef(0);
+  const at = useRef(down ? 1 : 0);
   useEffect(() => {
     const goal = down ? 1 : 0;
     if (!live || at.current === goal) return;
@@ -680,6 +683,7 @@ function MentorLane({ lane, seatNo, who, name, gaze, ballot, hadTurned, live, on
   const together = ballot.turned.every(Boolean) && !hadTurned;
   const setOff = together ? seatNo * STAGGER_MS : 0;
   const { cart, seat } = useRide(lane, up, setOff, live);
+  const [rest] = useState(() => pose(lane, up ? 1 : 0));
   const key = String(seatNo + 1);
   // 以高台的地基為軸歪倒、下沉
   const ruin = [{ lean: -10, sink: 120 }, { lean: 6, sink: 300 }, { lean: 12, sink: 90 }][seatNo];
@@ -690,7 +694,7 @@ function MentorLane({ lane, seatNo, who, name, gaze, ballot, hadTurned, live, on
     }}>
       <Track lane={lane} lit={up} />
       <Chair
-        who={who} gaze={gaze} lit={up} cart={cart} seat={seat} rest={pose(lane, 0)}
+        who={who} gaze={gaze} lit={up} cart={cart} seat={seat} rest={rest}
         hand={lane.x > 0 ? -1 : 1} raiseWait={setOff + RIDE_MS - 150}
         strike={ballot.out} strikeWait={ballot.doom ? 0 : (hadTurned ? RETREAT_MS : 0) + seatNo * STRIKE_GAP_MS}
         plate={<><span style={{ opacity: 0.6 }}>{key}</span><span>{name}</span></>}
@@ -700,13 +704,15 @@ function MentorLane({ lane, seatNo, who, name, gaze, ballot, hadTurned, live, on
   );
 }
 
-/* —— 畫面動態；只有觀眾正在看的那一份會動，縮圖與匯出停在定格 —— */
+/* —— 畫面動態；只有觀眾正在看的那一份會動，縮圖與匯出停在評審結果的定格 —— */
 /** 蹦蹦進場：踩滑板滑進來、途中連人帶板翻一圈，煞不住多滑一點再倒回來 */
 const FLIP_MS = 1250;
 const FLIP_AT = 430;
 /** 翻完落地的時間點；聚光燈這時打亮 */
 const LAND_MS = Math.round(FLIP_AT + FLIP_MS * 0.72);
 const ENTER_MS = 2150;
+/** 進場的最後一個動作（咧嘴笑）也演完的時間點 */
+const ENTERED_MS = LAND_MS + 1300;
 /** 四位都同意之後多久開始慶祝：有椅子在溜就等最後一張到站，最後一票是樂樂就只等他舉牌 */
 const CHEER_AFTER_RIDE_MS = RIDE_MS + STAGGER_MS * 2 - 100;
 const CHEER_AFTER_POP_MS = 600;
@@ -778,22 +784,27 @@ ${trick('enter')}${trick('encore')}
 .gshow-live .gshow-thump { animation: gshow-thump 960ms ease-out infinite; }
 .gshow-live .gshow-rise { animation: gshow-rise 520ms ${EASE_OUT} var(--wait, 0ms) both; }
 .gshow-live .gshow-rays { animation: gshow-spin 90s linear infinite; }
-.gshow-live .gshow-walk { animation: gshow-walk ${ENTER_MS}ms both; }
+.gshow-live .gshow-entering .gshow-walk { animation: gshow-walk ${ENTER_MS}ms both; }
 .gshow-flip { transform-origin: 50% 60%; }
 .gshow-grin { opacity: 0; }
-.gshow-live .gshow-leap { animation: gshow-leap-enter ${FLIP_MS}ms ${FLIP_AT}ms, gshow-balance 3.6s ease-in-out ${ENTER_MS + 300}ms infinite; }
-.gshow-live .gshow-flip { animation: gshow-flip-enter ${FLIP_MS}ms ${FLIP_AT}ms; }
-.gshow-live .gshow-squash { animation: gshow-squash-enter ${FLIP_MS}ms ${FLIP_AT}ms; }
-.gshow-live .gshow-toss { animation: gshow-toss-enter ${FLIP_MS}ms ${FLIP_AT}ms; }
-.gshow-live .gshow-grin { animation: gshow-grin 1300ms ${LAND_MS}ms; }
-.gshow-live .gshow-wheel { animation: gshow-spin 260ms linear ${Math.round(ENTER_MS / 260)}; }
-.gshow-live .gshow-dark { animation: gshow-dark 160ms linear ${LAND_MS}ms both; }
-.gshow-live .gshow-beam { animation: gshow-beam 260ms linear ${LAND_MS}ms both; }
+.gshow-live .gshow-leap { animation: gshow-balance 3.6s ease-in-out ${ENTER_MS + 300}ms infinite; }
+.gshow-live .gshow-entering .gshow-leap { animation: gshow-leap-enter ${FLIP_MS}ms ${FLIP_AT}ms, gshow-balance 3.6s ease-in-out ${ENTER_MS + 300}ms infinite; }
+.gshow-live .gshow-entering .gshow-flip { animation: gshow-flip-enter ${FLIP_MS}ms ${FLIP_AT}ms; }
+.gshow-live .gshow-entering .gshow-squash { animation: gshow-squash-enter ${FLIP_MS}ms ${FLIP_AT}ms; }
+.gshow-live .gshow-entering .gshow-toss { animation: gshow-toss-enter ${FLIP_MS}ms ${FLIP_AT}ms; }
+.gshow-live .gshow-entering .gshow-grin { animation: gshow-grin 1300ms ${LAND_MS}ms; }
+.gshow-live .gshow-entering .gshow-wheel { animation: gshow-spin 260ms linear ${Math.round(ENTER_MS / 260)}; }
+.gshow-live .gshow-entering .gshow-dark { animation: gshow-dark 160ms linear ${LAND_MS}ms both; }
+.gshow-live .gshow-entering .gshow-beam { animation: gshow-beam 260ms linear ${LAND_MS}ms both; }
 .gshow-live .gshow-joy .gshow-leap { animation: gshow-leap-encore ${FLIP_MS}ms var(--cheer), gshow-joy 620ms calc(var(--cheer) + ${FLIP_MS}ms) infinite; }
 .gshow-live .gshow-joy .gshow-flip { animation: gshow-flip-encore ${FLIP_MS}ms var(--cheer), gshow-sway 1240ms ease-in-out calc(var(--cheer) + ${FLIP_MS + 310}ms) infinite; }
 .gshow-live .gshow-joy .gshow-squash { animation: gshow-squash-encore ${FLIP_MS}ms var(--cheer); }
 .gshow-live .gshow-joy .gshow-toss { animation: gshow-toss-encore ${FLIP_MS}ms var(--cheer); }
 .gshow-live .gshow-joy .gshow-grin { animation: gshow-rise 200ms calc(var(--cheer) + ${FLIP_MS * 0.7}ms) both; }
+.gshow-joy .gshow-grin { opacity: 1; }
+.gshow-ruin { transform: var(--ruin); }
+.gshow-halve { transform: translate(var(--far), var(--low)) rotate(var(--turn)); }
+.gshow-doomed .gshow-flip { transform: translateY(104px); }
 .gshow-bolt { opacity: 0; }
 .gshow-gape { transform-origin: 960px 0; }
 .gshow-live .gshow-quake { animation: gshow-quake 3700ms linear; }
@@ -1015,12 +1026,12 @@ function DoomStamp() {
   );
 }
 
-/** 進到這一頁時播一段音效，離開就收掉；簡報剛載入（包含編輯時的自動更新）不播 */
-function Jingle({ play }: { play: () => void }) {
+/** 進到這一頁時播一段音效，離開就收掉；沒給 play 就只負責收。簡報剛載入（包含編輯時的自動更新）不播 */
+function Jingle({ play }: { play?: () => void }) {
   const live = useIsActivePage();
   useEffect(() => {
     if (!live) return;
-    const id = window.setTimeout(() => { if (performance.now() - LOADED_AT > 1500) play(); }, 0);
+    const id = window.setTimeout(() => { if (performance.now() - LOADED_AT > 1500) play?.(); }, 0);
     return () => {
       window.clearTimeout(id);
       sound.hush();
@@ -1031,12 +1042,35 @@ function Jingle({ play }: { play: () => void }) {
 
 const ORDINAL = ['第一位', '第二位', '第三位', '第四位', '第五位'];
 
-/** 一輪評審：蹦蹦踩著滑板、頂著標語進場，導師聽到喜歡的就轉身溜下來 */
+/** 比任何一段一次性的戲都長；用來把動畫快轉到演完 */
+const AFTER_ALL_MS = 20000;
+
+/**
+ * 一輪評審：蹦蹦踩著滑板、頂著標語進場，導師聽到喜歡的就轉身溜下來。
+ * 這一頁已經評過的話不重演，直接停在上次的結果；可以接著改，要整個重來按 7。
+ */
 function Round({ no, lead, line, live, onRestart }: { no: number; lead: string; line: string; live: boolean; onRestart: () => void }) {
-  const [show, setShow] = useState({ ballot: NO_VOTE, hadTurned: false, pop: 0, cheer: 0 });
+  const [saved] = useState(() => (hasVerdict(ballots[no]) ? ballots[no] : null));
+  const [show, setShow] = useState({ ballot: saved ?? NO_VOTE, hadTurned: false, pop: 0, cheer: 0 });
+  const [entering, setEntering] = useState(!saved);
+  // 停在上次的結果、還沒有新動作；彩帶和落石這時不再撒一次
+  const [settled, setSettled] = useState(!!saved);
+  const root = useRef<HTMLDivElement>(null);
   const [muted, setMuted] = useState(sound.isMuted);
   const { ballot, hadTurned, pop, cheer } = show;
-  const now = useRef(NO_VOTE);
+  const now = useRef(saved ?? NO_VOTE);
+
+  useLayoutEffect(() => {
+    if (!live || !saved) return;
+    // 一次性的動畫快轉到最後一格，循環的（揮牌、燈泡）照常繼續
+    for (const motion of root.current?.getAnimations({ subtree: true }) ?? []) motion.currentTime = AFTER_ALL_MS;
+  }, [live, saved]);
+
+  useEffect(() => {
+    if (!live || !entering) return;
+    const id = window.setTimeout(() => setEntering(false), ENTERED_MS);
+    return () => window.clearTimeout(id);
+  }, [live, entering]);
 
   const onCue = (cue: string) => {
     if (cue === 'm') { setMuted(sound.toggleMute()); return; }
@@ -1049,6 +1083,7 @@ function Round({ no, lead, line, live, onRestart }: { no: number; lead: string; 
     const next = { ballot: after, hadTurned: wasUp, pop: cue === '5' && rides && !before.turned[3] ? POP_MS : 0, cheer: rides ? CHEER_AFTER_RIDE_MS : CHEER_AFTER_POP_MS };
     now.current = after;
     setShow(next);
+    setSettled(false);
     saveBallot(no, after);
 
     after.turned.forEach((up, i) => {
@@ -1079,8 +1114,8 @@ function Round({ no, lead, line, live, onRestart }: { no: number; lead: string; 
   const lane = { ballot, hadTurned, live, onPress: onCue };
 
   return (
-    <div className={doom ? 'gshow-quake' : undefined} style={{ position: 'absolute', inset: 0 }}>
-      <Jingle play={sound.entrance} />
+    <div ref={root} className={`${entering ? 'gshow-entering' : ''} ${doom ? 'gshow-quake' : ''}`} style={{ position: 'absolute', inset: 0 }}>
+      <Jingle play={saved ? undefined : sound.entrance} />
       {doom ? <DoomSky /> : null}
       <svg className="gshow-beam" width="1920" height="1080" aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
         <path d="M-40 -60H60L1340 1080H300Z" fill={LAVENDER} opacity=".1" />
@@ -1104,7 +1139,7 @@ function Round({ no, lead, line, live, onRestart }: { no: number; lead: string; 
         )}
       </svg>
       {doom ? <Chasm /> : null}
-      {doom && live ? <RockFall /> : null}
+      {doom && live && !settled ? <RockFall /> : null}
 
       <div style={{ position: 'absolute', left: 110, top: 66, pointerEvents: 'none' }}>
         <div style={{ fontSize: 56, lineHeight: 1.15, color: YELLOW }}>{ORDINAL[no]}</div>
@@ -1156,19 +1191,21 @@ function Round({ no, lead, line, live, onRestart }: { no: number; lead: string; 
       />
       {doom ? <DoomStamp /> : null}
       {all ? <div className="gshow-flash" style={{ position: 'absolute', inset: 0, background: '#fff4b8', opacity: 0, pointerEvents: 'none', ...vars({ '--wait': `${cheer}ms` }) }} /> : null}
-      {all && live ? <GoldRain wait={cheer} /> : null}
+      {all && live && !settled ? <GoldRain wait={cheer} /> : null}
       {muted && live ? <div style={{ position: 'absolute', right: 110, top: 66, fontSize: 28, opacity: 0.75 }}>靜音中（M）</div> : null}
     </div>
   );
 }
 
-/** 進入頁面或按 7 都重來一輪：評審回到原位，蹦蹦重新進場 */
+/** 第一次進來、或按 7，從進場開始；評過的頁面再回來，停在上次的結果。縮圖跟著結果更新 */
 function Stage({ no, lead, line }: { no: number; lead: string; line: string }) {
   const live = useIsActivePage();
+  const ballot = useBallots()[no];
   const [take, setTake] = useState(0);
+  const shown = live ? `live-${take}` : `still-${JSON.stringify(ballot)}`;
   return (
     <Hall interactive>
-      <Round key={`${live}-${take}`} no={no} lead={lead} line={line} live={live} onRestart={() => setTake((n) => n + 1)} />
+      <Round key={shown} no={no} lead={lead} line={line} live={live} onRestart={() => setTake((n) => n + 1)} />
     </Hall>
   );
 }
