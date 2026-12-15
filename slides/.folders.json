@@ -23,6 +23,14 @@
         "type": "emoji",
         "value": "🧪"
       }
+    },
+    {
+      "id": "f-20260004",
+      "name": "gooldays",
+      "icon": {
+        "type": "emoji",
+        "value": "🎤"
+      }
     }
   ],
   "assignments": {
@@ -42,6 +50,7 @@
     "2026-11-30-weekly-meeting": "f-20260002",
     "2026-12-07-weekly-meeting": "f-20260002",
     "2026-12-14-weekly-meeting": "f-20260002",
-    "2026-10-20-sandbox-progress": "f-20260003"
+    "2026-10-20-sandbox-progress": "f-20260003",
+    "gooldays-slogan-show": "f-20260004"
   }
 }
