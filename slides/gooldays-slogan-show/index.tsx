@@ -523,18 +523,22 @@ function Box({ x, y, z, w, h, d, front, side, top, round = 0, children }: {
 
 const backShape: CSSProperties = { position: 'absolute', left: -225, top: -430, width: 450, height: 430, borderRadius: '150px 150px 24px 24px' };
 
-/** 評審的大叉燈，裝在一張黑膠上；落選時亮起。轉椅裝在椅背，樂樂裝在喇叭上 */
-function StrikeLamp({ lit, wait, size = 300, style }: { lit: boolean; wait: number; size?: number; style?: CSSProperties }) {
+/** 評審的燈號，裝在一張黑膠上：平常是沒亮的 ✕，落選時亮 ✕，同意時換成跟牌子一樣的白底紅 ○。轉椅裝在椅背，樂樂裝在喇叭上 */
+function VerdictLamp({ mark, wait, size = 300, style }: { mark: 'o' | 'x' | null; wait: number; size?: number; style?: CSSProperties }) {
   return (
     <svg viewBox="-150 -150 300 300" width={size} height={size} aria-hidden="true" style={{ position: 'absolute', overflow: 'visible', ...style }}>
       <circle r="140" fill={INK} />
       <g fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="3"><circle r="124" /><circle r="110" /></g>
-      <path d="M-62 -62L62 62M62 -62L-62 62" stroke="#3a3a44" strokeWidth="40" strokeLinecap="round" />
-      {lit ? (
-        <g className="gshow-strike" style={vars({ '--wait': `${wait}ms` })}>
-          <circle r="132" fill="none" stroke="#fff3ea" strokeWidth="16" />
-          <path d="M-66 -66L66 66M66 -66L-66 66" stroke={RED} strokeWidth="64" strokeLinecap="round" />
-          <path d="M-66 -66L66 66M66 -66L-66 66" stroke="#fff3ea" strokeWidth="32" strokeLinecap="round" />
+      <path className="gshow-unlit" d="M-62 -62L62 62M62 -62L-62 62" stroke="#3a3a44" strokeWidth="40" strokeLinecap="round" style={{ opacity: mark === 'o' ? 0 : 1, ...vars({ '--wait': `${wait}ms` }) }} />
+      {mark ? (
+        <g key={mark} className="gshow-strike" style={vars({ '--wait': `${wait}ms` })}>
+          <circle r="132" fill={mark === 'o' ? '#fff3ea' : 'none'} stroke="#fff3ea" strokeWidth="16" />
+          {mark === 'o' ? <circle r="74" fill="none" stroke={RED} strokeWidth="46" /> : (
+            <>
+              <path d="M-66 -66L66 66M66 -66L-66 66" stroke={RED} strokeWidth="64" strokeLinecap="round" />
+              <path d="M-66 -66L66 66M66 -66L-66 66" stroke="#fff3ea" strokeWidth="32" strokeLinecap="round" />
+            </>
+          )}
         </g>
       ) : null}
     </svg>
@@ -573,7 +577,7 @@ function Chair({ who, gaze, plate, hand = 1, lit = false, raiseWait = 0, strike 
         {/* 椅背：同一個輪廓疊出厚度，最外層是椅背外殼，最內層是內襯 */}
         <div style={{ ...backShape, background: RED, transform: 'translateZ(-192px) rotateY(180deg)' }}>
           <div style={{ position: 'absolute', inset: 14, borderRadius: '138px 138px 14px 14px', border: '5px solid rgba(255,255,255,.26)' }} />
-          <StrikeLamp lit={strike} wait={strikeWait} style={{ left: 75, top: 64 }} />
+          <VerdictLamp mark={strike ? 'x' : null} wait={strikeWait} style={{ left: 75, top: 64 }} />
         </div>
         <div style={{ ...backShape, background: RED_DEEP, transform: 'translateZ(-180px)' }} />
         <div style={{ ...backShape, background: RED_DEEP, transform: 'translateZ(-168px)' }} />
@@ -657,7 +661,7 @@ function Backstage({ mark = null, wait = 0, doom = false, plate, onPress }: {
         </div>
         <div style={{ position: 'absolute', left: 1668, top: 838, width: 214, height: 300, boxSizing: 'border-box', borderRadius: 18, background: '#1b1b21', border: `7px solid ${INK}`, boxShadow: 'inset 0 0 0 4px rgba(255,255,255,.16)' }}>
           <div className="gshow-thump" style={{ position: 'absolute', left: 22, top: 10, width: 156, height: 156 }}>
-            <StrikeLamp lit={mark === 'x'} wait={wait} size={156} />
+            <VerdictLamp mark={mark} wait={wait} size={156} />
           </div>
           <div style={{ position: 'absolute', left: 14, right: 14, top: 172, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, borderRadius: 10, background: lit ? YELLOW : INK, border: `3px solid ${lit ? INK : 'rgba(241,239,234,.5)'}`, color: lit ? INK : PAPER, fontSize: 34, lineHeight: 1, whiteSpace: 'nowrap', ...heavy }}>{plate}</div>
         </div>
@@ -824,6 +828,7 @@ ${trick('enter')}${trick('encore')}
 .gshow-live .gshow-bulbs { animation: gshow-bulbs 500ms linear infinite; }
 .gshow-live .gshow-flash { animation: gshow-flash 620ms ${EASE_OUT} var(--wait); }
 .gshow-slump { transform-origin: 50% 100%; transition: transform 320ms cubic-bezier(.3, 1.5, .5, 1) var(--wait, 0ms); }
+.gshow-unlit { transition: opacity 120ms var(--wait, 0ms); }
 .gshow-tone { transition: background 320ms var(--wait, 0ms), fill 320ms var(--wait, 0ms); }
 @media (prefers-reduced-motion: reduce) {
   .gshow, .gshow * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
@@ -1235,8 +1240,8 @@ const Opening: Page = () => (
   </Hall>
 );
 
-const CandidateMelody: Page = () => <Stage no={0} lead="開個相簿，" line="讓這一路有自己的旋律" />;
-const CandidateScenes: Page = () => <Stage no={1} lead="開個相簿，" line="歌頌人生每一幕" />;
+const CandidateScenes: Page = () => <Stage no={0} lead="開個相簿，" line="歌頌人生每一幕" />;
+const CandidateMelody: Page = () => <Stage no={1} lead="開個相簿，" line="讓這一路有自己的旋律" />;
 const CandidateSing: Page = () => <Stage no={2} lead="開個相簿，" line="把那些日子唱回眼前" />;
 const CandidateStory: Page = () => <Stage no={3} lead="開個相簿，你們的故事，" line="不該只有音樂詮釋" />;
 const CandidatePlay: Page = () => <Stage no={4} lead="開個相簿，" line="給這一路一個播放鍵" />;
@@ -1280,8 +1285,8 @@ const Result: Page = () => (
     <div style={{ position: 'absolute', left: 110, right: 110, top: 84 }}>
       <h2 className="gshow-rise" style={{ margin: 0, fontFamily: 'var(--osd-font-display)', fontSize: 84, lineHeight: 1.2, ...heavy }}>導師選了哪一句？</h2>
       <div style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 26 }}>
-        <ResultRow no={0} wait={160} text="開個相簿，讓這一路有自己的旋律" />
-        <ResultRow no={1} wait={260} text="開個相簿，歌頌人生每一幕" />
+        <ResultRow no={0} wait={160} text="開個相簿，歌頌人生每一幕" />
+        <ResultRow no={1} wait={260} text="開個相簿，讓這一路有自己的旋律" />
         <ResultRow no={2} wait={360} text="開個相簿，把那些日子唱回眼前" />
         <ResultRow no={3} wait={460} text="開個相簿，你們的故事，不該只有音樂詮釋" />
         <ResultRow no={4} wait={560} text="開個相簿，給這一路一個播放鍵" />
@@ -1292,8 +1297,8 @@ const Result: Page = () => (
 
 export default [
   Opening,
-  CandidateMelody,
   CandidateScenes,
+  CandidateMelody,
   CandidateSing,
   CandidateStory,
   CandidatePlay,
