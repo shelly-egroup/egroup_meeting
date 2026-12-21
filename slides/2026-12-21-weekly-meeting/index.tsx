@@ -930,8 +930,8 @@ function GoolDoneItem({ label, href, order }: { label: string; href?: string; or
   );
 }
 
-/** 本週的一項：藍色進行中圈、標題、說明與「進行中」標籤 */
-function StatusRow({ title, note, order }: { title: string; note: string; order: number }) {
+/** 本週的一項：藍色進行中圈、標題、說明與「進行中」標籤；有 href 時標題文字可點開 */
+function StatusRow({ title, note, href, order }: { title: string; note: string; href?: string; order: number }) {
   const live = useIsActivePage();
   const pop: CSSProperties = live ? { animation: `w1221-pop 460ms ${EASE_OUT} ${900 + order * 160}ms both` } : {};
   return (
@@ -939,7 +939,9 @@ function StatusRow({ title, note, order }: { title: string; note: string; order:
       <span style={{ width: 52, height: 52, borderRadius: '50%', display: 'grid', placeItems: 'center', border: `4px solid ${G_BLUE}`, boxSizing: 'border-box', ...pop }}>
         <span style={{ width: 18, height: 18, borderRadius: '50%', background: G_BLUE, animation: live ? 'w1221-pulse 1.6s ease-in-out infinite' : 'none' }} />
       </span>
-      <span style={{ fontSize: 42, lineHeight: 1.15, color: G_INK, ...heavy }}>{title}</span>
+      <span style={{ fontSize: 42, lineHeight: 1.15, color: G_INK, ...heavy }}>
+        {href ? <a href={href} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>{title}</a> : title}
+      </span>
       <span style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 24, lineHeight: 1.35, color: 'rgba(17,17,19,.72)', whiteSpace: 'nowrap', ...heavy }}>
         {note}
         <span style={{ padding: '4px 14px', borderRadius: 999, background: G_BLUE, color: '#fff', fontSize: 20 }}>進行中</span>
@@ -974,7 +976,7 @@ const Gooldays: Page = () => {
             <GoolDoneItem order={3} label="番外 MV" href="https://www.youtube.com/watch?v=MvJgoszfNnI" />
           </StatusGroup>
           <StatusGroup label="本週" color={G_BLUE} gap>
-            <StatusRow order={4} title="剪輯流程" note="持續優化" />
+            <StatusRow order={4} title="剪輯流程" note="持續優化" href="https://gooldays-memoryfilm.egroup-task2.chatgpt.site/#album" />
           </StatusGroup>
           <StatusGroup label="之後目標" color="rgba(17,17,19,.6)" gap>
             <GoalRow order={5} />
